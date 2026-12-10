@@ -4,3 +4,6 @@ __pycache__/
 .idea/
 *.bin
 /memory.csv
+/vector_mixed.csv
+/vector_all_ge.csv
+/vector_all_lt.csv

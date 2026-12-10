@@ -60,6 +60,20 @@ class InterpreterTest(unittest.TestCase):
         memory = execute(program)
         self.assertEqual(memory[1100:1103], [1, 1, 0])
 
+    def test_vector_comparison_examples(self) -> None:
+        """Check all seven output cells for each final example."""
+        cases = {
+            "mixed": [1, 1, 0, 1, 1, 0, 1],
+            "all_ge": [1, 1, 1, 1, 1, 1, 1],
+            "all_lt": [0, 0, 0, 0, 0, 0, 0],
+        }
+        for name, expected in cases.items():
+            with self.subTest(example=name):
+                source = EXAMPLE.with_name(f"vector_{name}.asm")
+                program = machine_code(source.read_text(encoding="utf-8"))
+                memory = execute(program)
+                self.assertEqual(memory[1200:1207], expected)
+
     def test_truncated_instruction(self) -> None:
         """Reject a partial instruction at the end of the program."""
         with self.assertRaisesRegex(ValueError, "truncated instruction"):
