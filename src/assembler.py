@@ -14,11 +14,12 @@ class InstructionSpec:
     operand_widths: tuple[int, ...]
 
 
+ADDRESS_WIDTH = 13
 INSTRUCTIONS = {
-    "LOAD": InstructionSpec(6, (13, 13)),
-    "READ": InstructionSpec(1, (13, 13, 11)),
-    "WRITE": InstructionSpec(0, (13, 13)),
-    "GE": InstructionSpec(3, (13, 13, 13)),
+    "LOAD": InstructionSpec(6, (13, ADDRESS_WIDTH)),
+    "READ": InstructionSpec(1, (ADDRESS_WIDTH, ADDRESS_WIDTH, 11)),
+    "WRITE": InstructionSpec(0, (ADDRESS_WIDTH, ADDRESS_WIDTH)),
+    "GE": InstructionSpec(3, (ADDRESS_WIDTH,) * 3),
 }
 FIELD_NAMES = "ABCD"
 OPCODE_WIDTH = 3
@@ -82,17 +83,22 @@ def format_fields(instruction: tuple[int, ...]) -> str:
     return f"({fields})"
 
 
+def instruction_size(spec: InstructionSpec) -> int:
+    """Return the number of bytes occupied by the instruction."""
+    width = OPCODE_WIDTH + sum(spec.operand_widths)
+    return (width + BITS_PER_BYTE - 1) // BITS_PER_BYTE
+
+
 def encode_instruction(instruction: tuple[int, ...]) -> bytes:
     """Pack parsed fields from least to most significant bit."""
     opcode, *operands = instruction
     word = opcode
     offset = OPCODE_WIDTH
-    widths = SPECS_BY_OPCODE[opcode].operand_widths
-    for operand, width in zip(operands, widths):
+    spec = SPECS_BY_OPCODE[opcode]
+    for operand, width in zip(operands, spec.operand_widths):
         word |= operand << offset
         offset += width
-    size = (offset + BITS_PER_BYTE - 1) // BITS_PER_BYTE
-    return word.to_bytes(size, byteorder="little")
+    return word.to_bytes(instruction_size(spec), byteorder="little")
 
 
 def main() -> int:
