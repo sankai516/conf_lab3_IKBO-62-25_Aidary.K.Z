@@ -58,10 +58,18 @@ def write_value(memory: list[int], source: int, destination: int) -> None:
     memory[destination] = memory[source]
 
 
+def compare_greater_or_equal(
+    memory: list[int], left: int, destination: int, pointer: int
+) -> None:
+    """Compare a direct cell with an indirect cell and store 1 or 0."""
+    memory[destination] = int(memory[left] >= memory[memory[pointer]])
+
+
 HANDLERS = {
     INSTRUCTIONS["LOAD"].opcode: load_constant,
     INSTRUCTIONS["READ"].opcode: read_value,
     INSTRUCTIONS["WRITE"].opcode: write_value,
+    INSTRUCTIONS["GE"].opcode: compare_greater_or_equal,
 }
 
 
@@ -78,10 +86,7 @@ def execute(program: bytes) -> list[int]:
         try:
             instruction, next_pc = decode_instruction(memory, pc, program_size)
             opcode, *operands = instruction
-            handler = HANDLERS.get(opcode)
-            if handler is None:
-                raise ValueError(f"opcode {opcode} is not implemented")
-            handler(memory, *operands)
+            HANDLERS[opcode](memory, *operands)
         except ValueError as exc:
             raise ValueError(f"address {pc}: {exc}") from exc
         pc = next_pc

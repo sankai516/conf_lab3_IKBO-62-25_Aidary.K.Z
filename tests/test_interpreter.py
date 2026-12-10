@@ -12,6 +12,7 @@ from src.interpreter import execute
 
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "copy.asm"
+COMPARISON = EXAMPLE.with_name("compare.asm")
 
 
 def machine_code(source: str) -> bytes:
@@ -52,6 +53,12 @@ class InterpreterTest(unittest.TestCase):
         memory = execute(program)
         self.assertEqual(memory[1000], 7)
         self.assertEqual(memory[1001], program[0])
+
+    def test_comparison_example(self) -> None:
+        """Check greater, equal and less using the indirect right operand."""
+        program = machine_code(COMPARISON.read_text(encoding="utf-8"))
+        memory = execute(program)
+        self.assertEqual(memory[1100:1103], [1, 1, 0])
 
     def test_truncated_instruction(self) -> None:
         """Reject a partial instruction at the end of the program."""
