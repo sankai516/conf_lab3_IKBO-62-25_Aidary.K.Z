@@ -1,4 +1,4 @@
-"""Translate Variant 1 assembly into instruction fields."""
+"""Assemble Variant 1 programs into machine code."""
 
 import argparse
 import sys
@@ -21,6 +21,9 @@ INSTRUCTIONS = {
     "GE": InstructionSpec(3, (13, 13, 13)),
 }
 FIELD_NAMES = "ABCD"
+OPCODE_WIDTH = 3
+BITS_PER_BYTE = 8
+SPECS_BY_OPCODE = {spec.opcode: spec for spec in INSTRUCTIONS.values()}
 
 
 def parse_operand(token: str, width: int, field: str) -> int:
@@ -79,25 +82,46 @@ def format_fields(instruction: tuple[int, ...]) -> str:
     return f"({fields})"
 
 
+def encode_instruction(instruction: tuple[int, ...]) -> bytes:
+    """Pack parsed fields from least to most significant bit."""
+    opcode, *operands = instruction
+    word = opcode
+    offset = OPCODE_WIDTH
+    widths = SPECS_BY_OPCODE[opcode].operand_widths
+    for operand, width in zip(operands, widths):
+        word |= operand << offset
+        offset += width
+    size = (offset + BITS_PER_BYTE - 1) // BITS_PER_BYTE
+    return word.to_bytes(size, byteorder="little")
+
+
 def main() -> int:
-    """Run the Stage 1 assembler CLI."""
+    """Assemble a source file and optionally display its machine code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="input assembly file")
-    parser.add_argument("output", type=Path, help="binary path (Stage 2)")
+    parser.add_argument("output", type=Path, help="output binary path")
     parser.add_argument(
-        "--test-mode", action="store_true", help="show fields"
+        "--test-mode", action="store_true", help="show bytes by instruction"
     )
     args = parser.parse_args()
 
     try:
-        program = assemble(args.source.read_text(encoding="utf-8-sig"))
+        instructions = assemble(args.source.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         print(f"{args.source}: {exc}", file=sys.stderr)
         return 1
 
+    bytecode = [encode_instruction(fields) for fields in instructions]
+    try:
+        args.output.write_bytes(b"".join(bytecode))
+    except OSError as exc:
+        print(f"{args.output}: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"Assembled instructions: {len(bytecode)}")
     if args.test_mode:
-        for instruction in program:
-            print(format_fields(instruction))
+        for instruction in bytecode:
+            print(", ".join(f"0x{byte:02X}" for byte in instruction))
     return 0
 
 

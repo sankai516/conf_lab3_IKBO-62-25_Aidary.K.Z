@@ -1,13 +1,22 @@
-"""Tests for the Stage 1 assembler."""
+"""Tests for the Variant 1 assembler."""
 
+import subprocess
+import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from src.assembler import assemble, format_fields
 
 
 EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "examples"
 EXAMPLE = EXAMPLES_DIR / "specification.asm"
+EXPECTED_HEX = [
+    "96 12 FF 02",
+    "39 11 C3 43 43",
+    "70 1F 25 02",
+    "2B 08 CC 61 49 00",
+]
 
 
 class AssemblerTest(unittest.TestCase):
@@ -30,6 +39,29 @@ class AssemblerTest(unittest.TestCase):
         """Ignore comments and accept case-insensitive mnemonics."""
         source = "; note\n\n  load\t0, 8191 ; max address\n"
         self.assertEqual(assemble(source), [(6, 0, 8191)])
+
+    def test_machine_code_cli(self) -> None:
+        """Check exact binary output and the byte display from the CLI."""
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "program.bin"
+            command = [
+                sys.executable, "-m", "src.assembler", str(EXAMPLE),
+                str(output), "--test-mode",
+            ]
+            result = subprocess.run(
+                command, capture_output=True, text=True, check=True
+            )
+            self.assertEqual(
+                output.read_bytes(), bytes.fromhex(" ".join(EXPECTED_HEX))
+            )
+            expected_lines = [
+                ", ".join(f"0x{byte}" for byte in row.split())
+                for row in EXPECTED_HEX
+            ]
+            self.assertEqual(
+                result.stdout.splitlines(),
+                ["Assembled instructions: 4", *expected_lines],
+            )
 
     def test_unknown_instruction(self) -> None:
         """Report the original line number of an unknown mnemonic."""
